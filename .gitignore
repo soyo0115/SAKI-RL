@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+*.bin
+*.npy
+*.npz
+*.pt
+*.pth
+*.safetensors
+*.log
+*.partial
+*.pending
+.env
+*.pem

@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "saki-rl"
+version = "0.1.0"
+description = "Sampling-time exact rollout alignment and sparse conditional verification (Q_S) for LLM RL."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "torch>=2.4",
+    "transformers>=5.0",
+]
+vllm = [
+    "torch>=2.4",
+    "transformers>=5.0",
+    "vllm>=0.10",
+]
+figures = [
+    "matplotlib>=3.8",
+]
+dev = [
+    "pytest>=7.4",
+]
+
+[project.urls]
+Homepage = "https://soyo0115.github.io/SAKI-RL/"
+Repository = "https://github.com/soyo0115/SAKI-RL"
+Paper = "https://arxiv.org/abs/2612.28051"
+
+[tool.setuptools.packages.find]
+include = ["saki_rl*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

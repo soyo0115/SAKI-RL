@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAKI-RL: Sampling-Time Alignment for RL Rollouts</title>
+<meta name="description" content="Interactive overview of SAKI-RL: kernel-independent sampling-time alignment for aggressive reinforcement learning rollouts.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#222,#e6e4e0);--mute:light-dark(#8b8b8b,#8f8f8f);--rule:light-dark(#ebebeb,#2b2b2b);--red:light-dark(#c8664b,#e0876c);--redt:light-dark(#f7e5df,#3b2520);--blue:light-dark(#5a84a8,#86aed0);--bluet:light-dark(#e2ebf3,#1f2d3a);--serif:Palatino,"Palatino Linotype","Book Antiqua","TeX Gyre Pagella","URW Palladio L",Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--fancy:"Cormorant Garamond",Palatino,Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.68 var(--serif);overflow-x:clip}
+a{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+h1,h2{font-family:var(--fancy);font-style:italic;font-weight:500;line-height:1.1}
+.lab{font:14px/1.4 var(--sans);color:var(--mute)}
+.mono{font-family:var(--mono)}
+button{font:14px var(--sans);min-height:38px;padding:0 14px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}button.on{border-color:var(--ink);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--blue)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.dm{overflow-x:auto;overflow-y:hidden;margin:.4em 0 1.2em}
+.thm{border-left:2px solid var(--ink);padding:2px 0 2px 18px;margin:0 0 1.2em}.thm .katex-display{margin:.6em 0}
+.pf{font-size:17px;color:var(--mute)}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.katex{font-size:1.04em}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;padding:22px max(3vw,16px)}
+.top b{font:italic 600 26px var(--fancy);margin-right:auto}
+.top a{text-decoration:none;font-size:19px}
+@media(max-width:520px){.top{gap:6px 14px}.top b{font-size:22px}.top a{font-size:15px}}
+.head{text-align:center;padding:clamp(40px,8vw,90px) 16px 10px}
+.head h1{font-size:clamp(36px,5.2vw,60px);margin:0 auto 18px;max-width:900px}
+.head p{margin:0;font:italic 500 22px var(--fancy);color:var(--mute)}
+.head p span{margin:0 14px}
+.head p.lead{max-width:740px;margin:20px auto 0;font:19px/1.55 var(--serif);font-style:normal;color:var(--ink)}
+</style>
+<div class="top"><b>saki-rl</b><a href="#problem">Problem</a><a href="#fix">Method</a><a href="#results">Results</a><a href="#compare">Comparison</a><a href="https://arxiv.org/abs/2612.28051">Paper</a><a href="https://github.com/soyo0115/SAKI-RL">Code</a></div>
+<div class="head">
+  <h1>SAKI-RL: Kernel-Independent Sampling-Time Alignment for Aggressive Reinforcement Learning Rollouts</h1>
+  <p>Soyo<span>&middot;</span>December 2026<span>&middot;</span><a href="https://arxiv.org/abs/2612.28051">arXiv:2612.28051</a></p>
+  <p class="lead">SAKI-RL decouples rollout computation from the training data distribution, allowing aggressive inference optimizations while preserving the target policy's learning dynamics under exact verification.</p>
+</div>
+
+<style>
+.hero{max-width:1040px;margin:34px auto 0;padding:0 16px}
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3.5vw,44px)}
+.sq{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.sq i{aspect-ratio:1;border-radius:2px;border:1.2px solid currentColor;opacity:.1;transition:opacity .2s}
+.sq i.s{opacity:1}.sq i.m{background:color-mix(in srgb,currentColor 30%,var(--bg))}.sq i.c{background:currentColor}
+.D .ph{color:var(--ink)}.D .sq{color:var(--ink)}.D .track div{background:var(--ink)}.D .verdict{color:var(--ink)}
+.L .sq{color:var(--red)}.R .sq{color:var(--blue)}
+.ph{font:600 16px var(--sans);margin-bottom:4px}.ph span{font-weight:400;color:var(--mute)}
+.axis{display:flex;justify-content:space-between;font:13px var(--sans);color:var(--mute);margin:6px 0 8px;border-bottom:1px solid var(--rule);padding-bottom:6px}
+.cells{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px 4px}
+.cell{display:flex;gap:2px;padding:4px 3px;border-radius:3px;justify-content:center;transition:background .25s,opacity .25s;opacity:.12}
+.cell i{width:7px;height:7px;border-radius:50%;border:1.2px solid currentColor;display:block}
+.cell i.k{background:currentColor}
+.cell.s{opacity:1}.cell.s.u{opacity:.35}
+.L .cell{color:var(--red)}.L .cell.s.m{background:var(--redt)}
+.R .cell{color:var(--blue)}.R .cell.s.m{background:var(--bluet)}
+.tally{font:14px var(--mono);margin-top:12px;color:var(--mute)}
+.tally b{color:var(--ink);font-weight:400}
+.track{height:3px;background:var(--rule);margin-top:10px;position:relative}
+.track div{position:absolute;inset:0 auto 0 0;width:0}
+.L .track div{background:var(--red)}.R .track div{background:var(--blue)}
+.verdict{font:14px var(--sans);margin-top:10px;min-height:20px}
+.toks{display:grid;grid-template-columns:repeat(75,minmax(0,1fr));gap:1px;margin-top:12px}
+.toks i{height:9px;background:var(--rule);opacity:.3}
+.toks i.s{opacity:1;background:color-mix(in srgb,var(--red) 38%,var(--bg))}
+.toks i.s.x{background:var(--blue)}
+.tkl{font:13px var(--sans);color:var(--mute);margin-top:6px}
+.tkl i{display:inline-block;width:9px;height:9px;margin:0 5px 0 0;vertical-align:-1px}
+.L .verdict{color:var(--mute)}.R .verdict{color:var(--blue)}
+@media(max-width:760px){.panels{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="hero" aria-label="Animated comparison of GRPO reward groups">
+  <div class="panels">
+    <div class="L">
+      <div class="ph">TIS-2 <span>· 0.5B writes every answer</span></div>
+      <div class="axis"><span>192 groups of six answers</span></div>
+      <div class="sq" id="hl"></div>
+      <div class="track"><div id="tl"></div></div>
+      <div class="tally" id="yl"></div>
+      <div class="verdict" id="vl"></div>
+    </div>
+    <div class="R">
+      <div class="ph">SAKI-RL <span>· 0.5B proposes, 7B verifies</span></div>
+      <div class="axis"><span>192 groups of six answers</span></div>
+      <div class="sq" id="hr"></div>
+      <div class="track"><div id="tr"></div></div>
+      <div class="tally" id="yr"></div>
+      <div class="verdict" id="vr"></div>
+    </div>
+    <div class="D">
+      <div class="ph">Direct <span>· 7B writes every answer</span></div>
+      <div class="axis"><span>192 groups of six answers</span></div>
+      <div class="sq" id="hd"></div>
+      <div class="track"><div id="td"></div></div>
+      <div class="tally" id="yd"></div>
+      <div class="verdict" id="vd2"></div>
+    </div>
+  </div>
+  <p class="lab" style="margin:18px 0 0">Outlined: all six answers wrong · tinted: mixed, the only groups GRPO learns from · solid: all correct. Three-seed full-parameter GRPO on Qwen2.5-7B, 64 MATH Level 3–5 prompts, 16 update opportunities of 4 prompts × 6 answers per seed. The frozen 0.5B proposer solves 10.2% of problems on its own. Group counts, correct answers and production times are measured; the order in which groups appear is illustrative.</p>
+</div>
+
+<style>
+.page{position:relative;max-width:680px;margin:0 auto;padding:clamp(48px,7vw,88px) 20px 40px}
+.page p{margin:0 0 1.15em}
+.page h2{font-size:36px;margin:2.2em 0 .6em}
+.toc{position:sticky;top:0;z-index:5;background:var(--bg);margin:-24px -20px 28px;padding:0 20px;border-bottom:1px solid var(--rule)}
+.toc nav{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;font-size:15px;padding:10px 0}
+.toc a{text-decoration:none;color:var(--mute);flex:none}
+.toc a.on{color:var(--ink);font-weight:700}
+.toc .tt{display:none}
+.sn{display:block;font-size:15px;line-height:1.5;color:var(--mute);margin:-.4em 0 1.2em;padding-left:14px;border-left:2px solid var(--rule)}
+sup{font:12px var(--sans);color:var(--mute)}sup.e{font:inherit;font-size:.68em;color:inherit;line-height:0}
+@media(min-width:1100px){
+ .page{max-width:600px}
+ .toc{position:absolute;top:clamp(48px,7vw,88px);bottom:0;left:-250px;width:210px;margin:0;padding:0;border:0;background:none}
+ .toc nav{position:sticky;top:40px;display:block;white-space:normal;overflow:visible;font-size:16px;line-height:1.4;padding:0}
+ .toc nav .tt{display:block!important;font:italic 600 20px var(--fancy);color:var(--ink);margin-bottom:8px}
+ .toc a{display:block;padding:5px 0}
+ .sn{float:right;clear:right;width:210px;margin:0 -250px 1em 0;padding:0;border:0;position:relative}
+ .sn::before{content:attr(data-n);display:block;font:12px var(--sans);margin-bottom:4px}
+}
+@media(min-width:1320px){
+ .page{max-width:680px}
+ .toc{left:-300px;width:250px}.toc nav{font-size:17px}
+ .sn{width:270px;margin-right:-330px}
+}
+</style>
+
+<main class="page">
+<aside class="toc"><nav id="toc" aria-label="Contents"><b class="tt">Contents</b>
+  <a href="#intro">Overview</a><a href="#problem">Silent groups</a><a href="#why">Why reweighting cannot catch up</a><a href="#compare">How the classical fixes compare</a><a href="#fix">Fix the samples, not the gradients</a><a href="#packet">Verifying without the full vocabulary</a><a href="#results">Results</a><a href="#cost">Price it before you run it</a><a href="#limits">Scope and outlook</a>
+</nav></aside>
+<style>
+fig,figure{display:block;margin:2em 0;font-family:var(--sans)}
+figcaption{font:14px/1.5 var(--sans);color:var(--mute);margin-top:12px}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.grp{display:flex;flex-wrap:wrap;gap:3px;padding:6px;border-radius:3px;opacity:.35;justify-content:center}
+.grp.mx{opacity:1}
+.grp i{width:9px;height:9px;border-radius:50%;border:1.3px solid currentColor;display:block}.grp i.k{background:currentColor}
+.sL .grp{color:var(--red)}.sL .grp.mx{background:var(--redt)}
+.sR .grp{color:var(--blue)}.sR .grp.mx{background:var(--bluet)}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;margin-top:16px;font-size:14px}
+.reads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px;border-top:1px solid var(--rule);padding-top:12px;font-size:13px;color:var(--mute)}
+.reads strong{display:block;font:17px var(--mono);color:var(--ink);margin-bottom:2px}
+@media(max-width:760px){.reads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.ctl,.reads{grid-template-columns:minmax(0,1fr)}.groups{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;font-size:14px;line-height:1.4}
+.box{border:1px solid var(--rule);border-radius:6px;padding:10px 12px}
+.box b{display:block;font-size:15px;margin-bottom:2px}
+.box.q{border-color:var(--red)}.box.v{border-color:var(--blue);background:var(--bluet)}
+.arr{color:var(--mute)}
+.wave{display:grid;grid-template-columns:repeat(var(--b),minmax(0,1fr));gap:4px;margin:16px 0 12px}
+.tok{height:44px;border-radius:4px;display:grid;place-items:center;font:13px var(--mono);background:var(--rule);color:var(--mute);transition:background .15s}
+.tok.ac{background:var(--bluet);color:var(--ink);box-shadow:inset 0 -3px 0 var(--blue)}
+.tok.rj{background:var(--redt);color:var(--ink);box-shadow:inset 0 -3px 0 var(--red)}
+.tok.ds{opacity:.35;text-decoration:line-through}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px;font-size:13px;color:var(--mute)}
+.stats strong{display:block;font:17px var(--mono);color:var(--ink)}
+@media(max-width:600px){.flow{grid-template-columns:minmax(0,1fr)}.arr{display:none}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style>
+.bands{display:flex;font:12px var(--mono);color:var(--mute);margin-bottom:3px}
+.bands div{text-align:center;border-bottom:1px solid var(--rule);padding-bottom:2px;white-space:nowrap;overflow:hidden}
+.tix{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:2px}
+.tix button{min-height:36px;padding:0;border:0;border-radius:2px;font:11px var(--mono);color:var(--mute)}
+.tix .a{background:var(--rule)}.tix .b{background:color-mix(in srgb,var(--rule) 45%,var(--bg))}
+.tix button.g{box-shadow:inset 0 -3px 0 var(--blue);color:var(--ink);background:var(--bluet)}
+.tix button.u{background:var(--blue);color:#fff;box-shadow:none}
+.eq{font:17px var(--mono);margin:16px 0 4px}
+.pk{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pk span{font:14px var(--mono);background:var(--bluet);border-radius:4px;padding:3px 10px}
+@media(max-width:600px){.tix{grid-template-columns:repeat(16,minmax(0,1fr))}.bands{display:none}}
+</style>
+<style>
+.inp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.inp label{font-size:13px;color:var(--mute);line-height:1.3}
+.inp input{width:100%;font:16px var(--mono);min-height:38px;padding:0 8px;margin-top:4px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}
+.cb{display:grid;grid-template-columns:4.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font:14px var(--mono);margin-bottom:6px}
+.cb .t{height:14px;background:var(--bluet)}
+.cb.best .t{background:var(--blue)}
+.cb.dir .t{background:var(--redt);box-shadow:inset 3px 0 0 var(--red)}
+.cb span:last-child{text-align:right}
+.gap{display:flex;height:34px;border-radius:4px;overflow:hidden;margin-top:4px}
+.gap div{display:grid;place-items:center;font:13px var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden}
+.gapk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px;font:13px/1.4 var(--sans);color:var(--mute)}
+.gapk b{display:block;font:15px var(--mono);color:var(--ink)}
+.gapk i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+@media(max-width:600px){.inp{grid-template-columns:repeat(2,minmax(0,1fr))}.gapk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style>
+table{border-collapse:collapse;width:100%;font:15px/1.45 var(--sans);margin:1.5em 0}
+th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:400;color:var(--mute);font-size:13px}
+td:nth-child(2){font-family:var(--mono);white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute)}}
+</style>
+<style>
+.cmp{font:13.5px/1.4 var(--sans)}.cmp th,.cmp td{padding-right:10px}
+.cmp td:nth-child(2){font-family:var(--sans);white-space:normal}
+.cmp td.ok{color:var(--blue)}.cmp td.no{color:var(--red)}.cmp td.mid{color:var(--mute)}
+.cmp tr.me td{background:var(--bluet);font-weight:600}
+.algo{border:1px solid var(--rule);border-radius:6px;padding:14px 18px;margin:0 0 1.2em;font-size:17px;line-height:1.55}
+.algo .at{font:600 15px var(--sans);margin-bottom:6px}
+.algo ol{margin:0;padding-left:22px}.algo li{margin:4px 0}
+.vfr{display:grid;grid-template-columns:13em minmax(0,1fr) 4em;gap:10px;align-items:center;font:14px var(--sans);margin-bottom:8px}
+.vfr .t{height:16px;background:var(--red)}.vfr.s .t{background:var(--blue)}
+.vfr span:last-child{font-family:var(--mono);text-align:right}
+.yf{display:grid;grid-template-columns:11em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font:14px var(--sans);margin-bottom:8px}
+.yf .t{height:16px;background:var(--bluet);box-shadow:inset 3px 0 0 var(--blue)}.yf.tot .t{background:var(--blue)}
+.yf span:last-child{font-family:var(--mono);text-align:right}
+@media(max-width:600px){.yf{grid-template-columns:7.5em minmax(0,1fr) 4em}}
+@media(max-width:600px){.vfr{grid-template-columns:8em minmax(0,1fr) 3.5em}}
+</style>
+<style>
+pre{font:14px/1.5 var(--mono);background:color-mix(in srgb,var(--rule) 60%,var(--bg));padding:16px;border-radius:6px;overflow-x:auto;margin:0 0 10px}
+footer{font:13px var(--sans);color:var(--mute);border-top:1px solid var(--rule);margin-top:64px;padding-top:16px}
+</style>
+<style>
+.res{font:13.5px/1.4 var(--sans)}.res th,.res td{padding-right:10px}
+.res td:nth-child(2){font-family:var(--sans)}
+.res td.n{font-family:var(--mono);white-space:nowrap}
+.pgr{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.2em;gap:10px;align-items:center;font:13px var(--sans);margin-bottom:7px}
+.pb{display:flex;height:20px;border-radius:2px;overflow:hidden}
+.pb i{display:grid;place-items:center;font:11px var(--mono);font-style:normal;color:var(--ink);white-space:nowrap;overflow:hidden}
+.pb .w{background:var(--rule)}.pb .m{background:var(--bluet)}.pb .c{background:var(--blue);color:#fff}
+.pgr span:last-child{font-family:var(--mono);text-align:right;white-space:nowrap}
+.pgr.hi span:last-child{font-weight:700}
+.lg{font:13px var(--sans);color:var(--mute);margin:8px 0 18px}.lg i{display:inline-block;width:10px;height:10px;margin:0 5px 0 12px;vertical-align:-1px}.lg i:first-child{margin-left:0}
+.tm{border-collapse:collapse;width:auto;margin:8px 0 0;font:14px var(--mono)}
+.tm th,.tm td{border:0;padding:6px 10px;text-align:center;font-weight:400}
+.tm th{font:12px var(--sans);color:var(--mute)}
+.tm td.c{border:1px solid var(--rule);min-width:2.6em}
+.tm td.h{outline:2px solid var(--blue);outline-offset:-2px;font-weight:700}
+.tm td.s{color:var(--mute)}
+@media(max-width:600px){.pgr{grid-template-columns:6.5em minmax(0,1fr) 5.6em}.tm th,.tm td{padding:5px 6px}}
+</style>
+<style>
+.hero .tally{font-size:12px}
+.cg{display:grid;grid-template-columns:4.5em minmax(0,1fr) 4em;gap:10px;align-items:center;font:13px var(--sans);margin-bottom:10px}
+.cg>span:last-child{font-family:var(--mono);text-align:right;color:var(--blue)}
+.cr{display:flex;align-items:center;gap:6px;margin:2px 0}
+.cr div{height:9px;border-radius:1px}
+.cr span{font:11px var(--mono);color:var(--mute)}
+</style>
+<style>
+.fixes{margin:0 0 1.15em;padding-left:1.3em}.fixes li{margin:0 0 .6em;padding-left:.2em}.fixes li::marker{font:italic 600 1.05em var(--fancy);color:var(--mute)}
+</style>
+<section id="intro">
+<p>RL for language models spends most of each step generating rollouts. To cut that cost, teams sample from a faster engine: a smaller model, a quantized copy, or slightly stale weights. Each shortcut samples from a policy \(Q\) that is not the policy being trained.<sup>1</sup></p>
+<span class="sn" data-n="1">Even matched BF16 engines disagree. Against a PyTorch SDPA trainer, vLLM BF16 drifts 0.33% per token on Qwen2.5-7B but 2.23% on Qwen3-30B-A3B, and the drift is not monotone in scale.</span>
+<p>Three standard defenses leave this coupling in place:</p>
+<ol class="fixes">
+  <li><b>Align the arithmetic.</b> Batch-invariant and bitwise-consistent kernels make inference compute the trainer's numbers, requiring matched numerical behavior between both engines.</li>
+  <li><b>Synchronize weights faster.</b> Peer-to-peer weight transfer narrows parameter lag at network cost, without fixing execution drift.</li>
+  <li><b>Reweight after sampling.</b> Truncated importance sampling (TIS) and masking rescale answers already drawn. A group whose answers all fail holds no comparison to rescale, and shifted sampling points updates at the wrong problems.</li>
+</ol>
+<p><b>A model can be a poor generator of complete RL answers yet a good proposer of individual tokens.</b> SAKI-RL uses this separation. The fast engine only proposes; a verifier running the target policy scores each block of proposals in one parallel pass and keeps or resamples them, so committed answers follow the verifier exactly, whatever proposed them. Changing the proposer changes cost, not the training distribution (Proposition 1).</p>
+<p>In three-seed 7B GRPO, shrinking the proposer from 1.5B (26.4% standalone pass) to 0.5B (10.2%) lowers proposal-token retention by only 2.90 pp, and SAKI-RL moves reward-group composition closer to direct 7B sampling than TIS-2 across all six seed–proposer pairs (animation above). Over 16 fixed update opportunities, the 0.5B proposer cuts training time by 31.2% relative to direct 7B sampling. In single-GPU serving, it cuts time per committed token by 50.4%–57.7% versus BF16 generation plus scoring.</p>
+</section>
+
+<section id="problem">
+<h2>Silent groups</h2>
+<p>GRPO learns by comparing answers to the same prompt: each answer's advantage is its reward relative to the group, \(A_i=(R_i-\bar R)/\hat\sigma_R\). If all \(G\) answers fail, or all pass, every advantage is zero and the group teaches nothing. A group is useful only if it is mixed, which happens with probability</p>
+<div class="dm">\[ a_Q=1-r_Q^{\,G}-(1-r_Q)^{G}. \]</div>
+<figure>
+  <div class="sides">
+    <div class="sL"><div class="lab">Proposer alone</div><div class="groups" id="gq"></div><div class="lab" id="cq" style="margin-top:6px"></div></div>
+    <div class="sR"><div class="lab">With SAKI-RL</div><div class="groups" id="gp"></div><div class="lab" id="cp" style="margin-top:6px"></div></div>
+  </div>
+  <div class="ctl">
+    <label>Learner's pass rate <output id="rpo"></output><input id="rp" type="range" min="5" max="95" value="45"></label>
+    <label>Proposer's pass rate <output id="rqo"></output><input id="rq" type="range" min="1" max="95" value="8"></label>
+    <label>Group size <output id="gso"></output><input id="gs" type="range" min="2" max="12" value="6"></label>
+  </div>
+  <div class="reads">
+    <div><strong id="ra"></strong>mixed groups, proposer vs SAKI-RL</div>
+    <div><strong id="rb"></strong>proposer groups per learning signal</div>
+    <div><strong id="rc"></strong>post-hoc variance floor 1/a − 1</div>
+    <div><strong id="rm"></strong>best relative MSE, 32 groups</div>
+  </div>
+  <figcaption>Figure 1. One prompt with a fixed pass rate; highlighted cells can teach. <button id="rs" style="min-height:28px;padding:0 10px;margin-left:4px">Resample</button></figcaption>
+</figure>
+<p>Mixed groups must also fall on the right prompts. With \(G=6\), a model that passes two prompts 50% and 1% of the time and one that passes them 1% and 50% have the same average mixed rate, yet learn from opposite prompts. Over a task distribution \(D\), the prompts that carry signal follow</p>
+<div class="dm">\[ D^{\text{mixed}}_Q(x)=\frac{D(x)\,a_Q(x)}{\mathbb E_{x'\sim D}[a_Q(x')]}. \]</div>
+<p>Because \(a_Q\) peaks at \(r_Q=1/2\), a weaker proposer can even produce more mixed groups while moving them onto prompts the target has already mastered.</p>
+</section>
+
+<section id="why">
+<h2>Why reweighting cannot catch up</h2>
+<p>A weight can rescale a signal but cannot create one. Post-hoc fixes act on answers already drawn, and on a silent group every one of them returns zero:</p>
+<div class="thm"><b>Theorem 1</b> (variance–bias floor). If \(Z\) estimates \(\mu\ne0\), vanishes off the mixed event \(\mathcal A\), and has relative bias \(\beta\), then
+\[ \frac{\operatorname{Var}(Z)}{\lVert\mu\rVert^{2}}\;\ge\;\Big(\frac{1}{a_Q}-1\Big)(1-\beta)^{2}, \]
+with equality at \(Z=(1-\beta)\,\mu\,\mathbf 1_{\mathcal A}/a_Q\).</div>
+<p class="pf"><i>Proof.</i> \(\mathbb E[Z\mid\mathcal A]=m/a_Q\), so Jensen gives \(\operatorname{Var}(Z)\ge(a_Q^{-1}-1)\lVert m\rVert^2\), and \(\lVert m\rVert\ge|1-\beta|\lVert\mu\rVert\). ∎</p>
+<p>When only 5% of groups are mixed, an unbiased estimator must scale the mixed ones by 20×, forcing relative variance of at least 19. As \(a_Q\to0\), bounded variance forces \(\beta\to1\): clipping stabilizes only by suppressing signal.<sup>2</sup> Averaging 32 groups does not rescue it: at \(a=5\%\) the best relative MSE is still 37%.</p>
+<span class="sn" data-n="2">Weighting each answer separately already biases GRPO, because the advantage couples all G answers. Theorem 1 holds even for exact joint group ratios that remove that bias.</span>
+<p>In the worst case the gap is exponential.</p>
+<div class="thm"><b>Corollary 1</b> (exponential separation). For every \(H\ge2\) there is a task with per-token mismatch below \(1/H\) on which sampling-time coupling replaces fewer than one token per answer in expectation, \(\mathbb E[N_{\text{replace}}]=1-2^{-H}\), and reaches \(O(1)\) relative variance in one group, while any post-hoc estimator with \(\beta\le\tfrac12\) and relative variance \(\le C\) needs
+\[ n\;\ge\;\frac{2^{H}}{(1+4C)\,G}\ \text{ groups.} \]</div>
+<p>At \(H=20\), \(G=6\), \(C=1\): at least 34,953 groups against one. A model's value as a generator of complete answers can thus separate sharply from its value as a token proposer. Post-hoc weighting relies on the first; sampling-time alignment exploits the second. Can we exploit local proposal quality while preserving the training distribution?</p>
+</section>
+
+<section id="compare">
+<h2>How the classical fixes compare</h2>
+<p>Gradient-side fixes reweight the samples:</p>
+<div class="dm">\[ \hat g=\frac1T\sum_{i}A_i\sum_{t}\omega_{it}\,\nabla_\theta\log P_\theta(y_{it}\mid x,y_{i,&lt;t}), \]
+\[ \omega^{\text{TIS}}=\min\!\Big(C,\frac PQ\Big),\qquad \omega^{\text{mask}}=\mathbf 1\Big\{\alpha\le\frac PQ\le\beta\Big\}. \]</div>
+<p>Each multiplies \(A_i\), so on a silent group each returns zero and falls under Theorem 1. Kernel-side fixes avoid the mismatch instead, requiring matched numerical behavior between both engines; faster weight synchronization shortens lag but leaves execution drift.</p>
+<div class="scroll">
+<table class="cmp stack">
+  <thead><tr><th>Method</th><th>Acts on</th><th>Mechanism</th><th>Exact on-policy</th><th>Matches target reward-group distribution</th><th>Rollout engine</th></tr></thead>
+  <tbody>
+    <tr><td>TIS</td><td>gradient</td><td>\(\min(C,P/Q)\) weights</td><td class="no">no (biased)</td><td class="no">no</td><td class="ok">any</td></tr>
+    <tr><td>Masking (IcePop)</td><td>gradient</td><td>keep \(\alpha\le P/Q\le\beta\)</td><td class="no">no</td><td class="no">no</td><td class="ok">any</td></tr>
+    <tr><td>Budgeted rejection (Jackpot)</td><td>post-hoc</td><td>rejection under a budget</td><td class="no">no</td><td class="no">no</td><td class="ok">any</td></tr>
+    <tr><td>Bitwise kernel alignment</td><td>kernels</td><td>\(Q\equiv P_{\text{train}}\)</td><td class="ok">yes</td><td class="ok">yes</td><td class="no">requires matched numerical behavior</td></tr>
+    <tr><td>Generate with the trainer</td><td>trainer</td><td>sample \(P_{\text{train}}\)</td><td class="ok">yes</td><td class="ok">yes</td><td class="no">no fast engine</td></tr>
+    <tr class="me"><td>SAKI-RL</td><td>samples</td><td>\(\min\{P_v,Q_S\}+(P_v-Q_S)_+=P_v\)</td><td class="ok">yes<sup>*</sup></td><td class="ok">yes</td><td class="ok">smaller, quantized or stale proposers</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="lab" style="margin-top:-.6em">* Given a prefix-invariant verifier that matches the trainer.</p>
+<p>SAKI-RL confines numerical alignment to the verifier.<sup>3</sup> Closest in spirit, S³R writes joint group ratios and verifies sparse-attention rollouts inside one engine, and NeMo RL integrates multi-token serving and verification into rollouts. SAKI-RL asks two further questions: what statistical cost remains even under exact group weighting, and how separate workers can verify drawn tokens without shipping full vocabularies.</p>
+<span class="sn" data-n="3">Alignment has to be matched on both sides. Turning on VLLM_BATCH_INVARIANT=1 only for inference, with an unchanged HF SDPA trainer, raises 7B drift from 0.330% to 1.098%.</span>
+</section>
+
+<section id="fix">
+<h2>Fix the samples, not the gradients</h2>
+<p>SAKI-RL separates three distributions: the proposer distribution \(Q\), the verifier \(P_v\) that defines what is sampled, and the trainer \(P_{\text{train}}\). <b>Correctness is decided at the verifier; speed at the proposer</b>, together with verification cost and scheduling.</p>
+<figure>
+  <div class="flow">
+    <div class="box q"><b>Proposer Q</b>INT8, INT4, FP8, a small model, stale weights, another GPU</div>
+    <div class="arr">→</div>
+    <div class="box v"><b>Verifier P<sub>v</sub></b>accept, or resample from (P<sub>v</sub> − Q<sub>S</sub>)<sub>+</sub></div>
+    <div class="arr">→</div>
+    <div class="box"><b>Trainer P<sub>train</sub></b>exact BF16 GRPO update</div>
+  </div>
+  <figcaption>Figure 2. The proposer sets speed; the verifier sets the law.</figcaption>
+</figure>
+<p>Each candidate token \(x\sim W\) is kept with probability \(\min\{1,P_v(x)/W(x)\}\); if rejected, a replacement is drawn from the part of \(P_v\) that \(W\) under-covers. Kept and replaced tokens together follow \(P_v\) exactly (maximal coupling):</p>
+<div class="dm">\[ \min\{P_v(i),W(i)\}+\big(P_v(i)-W(i)\big)_+=P_v(i). \]</div>
+<div class="thm"><b>Prefix invariance.</b> If \(P_v(\cdot\mid x,y_{&lt;t})\) depends only on the committed prefix, not on rejection history, block boundaries or batching, then \(Q\xrightarrow{\ \text{SAKI-RL}\ }P_v\) exactly, for any \(Q\).</div>
+<div class="thm"><b>Proposition 1</b> (proposer-invariant training law). If at every update the verifier is prefix-invariant with \(P_v=P_{\text{train}}(\theta_t)\), and scheduling, rewards, grouping and updates do not depend on rejection history or completion time, then for any proposers \(Q_t\) the law of \((\theta_0,\dots,\theta_T)\) equals that of direct sampling from \(P_{\text{train}}\).</div>
+<p>Swapping the proposer changes how long training takes, not what it does. Standard HF SDPA and paged FA3 verifiers stay within 0.4–0.8% TV of the trainer, against 10.47% for vLLM INT4, and sharing batch-invariant kernels between verifier and trainer makes all 224 audited logits bitwise identical. Switching only the verifier backend from eager to SDPA moves SAKI-RL's pass rate by +20.8 pp, in step with direct BF16's +20.6 pp: the verifier sets the law. Both distributions are stored as integer counts on a \(2^{53}\) ticket grid, so keeping or rejecting a token involves no rounding.</p>
+<div class="algo">
+  <div class="at">Algorithm 1 — one SAKI-RL wave (width \(B\), grid size \(K\mid N=2^{53}\))</div>
+  <ol>
+    <li><b>Propose.</b> From prefix \(y_{&lt;t}\), draw \(x_{1:B}\) with independent tickets \(U_l\sim\mathrm{Unif}\{0,\dots,N-1\}\).</li>
+    <li><b>Encode.</b> Split \(U_l=J_lD+S_l\) and pack the sparse counts \(m_l=D\,[K Q_{S_l}]\).</li>
+    <li><b>Verify.</b> One causal forward pass of the verifier over \(x_{1:B}\) with its KV cache gives integer counts \(p_l\).</li>
+    <li><b>Couple.</b> For \(l=1,\dots,B\): draw \(V_l\sim\mathrm{Unif}\{0,\dots,m_{l,x_l}-1\}\). If \(V_l&lt;p_{l,x_l}\), commit \(x_l\); else draw \(x^\star\sim(p_l-m_l)_+\), commit \(x^\star\), discard \(x_{l+1:B}\) and stop. If all \(B\) pass, optionally commit one bonus token from the verifier.</li>
+    <li><b>Roll back.</b> Truncate both KV caches to the last committed position and start the next wave.</li>
+  </ol>
+</div>
+<p>With constant per-token rejection \(\delta\), a wave commits \(L_B(\delta)=\sum_{j&lt;B}(1-\delta)^j\) tokens on average.<sup>4</sup></p>
+<span class="sn" data-n="4">Verification is cheaper than generation because causal attention scores all B proposed positions in one parallel pass, while generation emits one token at a time.</span>
+<figure>
+  <div class="row"><span class="lab">Block width</span><span class="row" id="bw"></span></div>
+  <label class="lab" style="display:block;margin-top:12px">Local rejection rate δ <output id="dlo"></output><input id="dl" type="range" min="0" max="40" value="8"></label>
+  <div class="wave" id="wv"></div>
+  <div class="row"><button id="w1">Run one wave</button><button id="w50">Run 50 waves</button><button id="w0">Reset</button></div>
+  <div class="stats">
+    <div><strong id="s1">0</strong>waves</div>
+    <div><strong id="s2">0</strong>tokens committed</div>
+    <div><strong id="s3">–</strong>per wave, measured</div>
+    <div><strong id="s4">–</strong>per wave, L<sub>B</sub>(δ)</div>
+  </div>
+  <figcaption>Figure 3. Blue accepted, red resampled, struck out discarded.</figcaption>
+</figure>
+</section>
+
+<section id="packet">
+<h2>Verifying without the full vocabulary</h2>
+<p>To draw a replacement, the verifier normally needs the proposer's whole probability vector, 1.22 MB per proposed token. SAKI-RL instead reuses the random ticket \(U\) that picked the token. Split \(U=JD+S\): the \(K\) tickets with the same remainder \(S\) form a grid, and the tokens they hit define a sparse law from which the drawn token is an exact sample,</p>
+<div class="dm">\[ Q_S(i)=\frac1K\sum_{j=0}^{K-1}\mathbf 1\{jD+S\in I_i\}, \]</div>
+<p>which is unbiased, \(\mathbb E_S[Q_S]=q\), and has at most \(K\) entries. Coupling with \(W=Q_S\) stays exact and the draw never changes.</p>
+<figure>
+  <div class="row" style="margin-bottom:12px"><span class="lab">Grid size K</span><span class="row" id="kb"></span><button id="dr">Draw a ticket</button></div>
+  <div class="bands" id="bd"></div>
+  <div class="tix" id="tx" role="group" aria-label="Tickets 0 to 31"></div>
+  <p class="eq" id="eq"></p>
+  <p class="lab" id="eqn" style="margin:0"></p>
+  <div class="pk" id="pk"></div>
+  <p class="lab" id="pr" style="margin:0"></p>
+  <figcaption>Figure 4. Five tokens, 32 tickets. Outlined tickets share the drawn ticket's remainder; only their tokens are sent. Click any ticket.</figcaption>
+</figure>
+<div class="thm"><b>Theorem 2</b> (convex-order optimality). Among unbiased \(1/K\)-grid distributions \(\mathcal W_K(q)=\{W\in\Delta^{V-1}:KW\in\mathbb Z_{\ge 0}^V,\;\mathbb E[W]=q\}\), \(Q_S\) minimizes the expected extra rejection \(\Delta(p,\cdot)\) for every unknown target \(p\in\Delta^{V-1}\) at once, with \(f_i=Kq_i-\lfloor Kq_i\rfloor\):
+\[ \Delta(p,Q_S)\le\frac1K\sum_i f_i(1-f_i), \]
+\[ \mathbb E[\text{bytes per proposal}]=16+6\sum_i\min(1,Kq_i). \]</div>
+<div class="thm"><b>Corollary 2</b> (fewest waves). With prefix-invariant proposer and verifier, fixed width \(B\), and the optional bonus disabled, \(Q_S\) also needs stochastically the fewest verification waves per response: \(N_B(Q_S)\preceq_{\text{st}}N_B(W)\) for every \(W\in\mathcal W_K(q)\).</div>
+<p>In the H800 vLLM V1 runtime (0.5B → 7B, \(K=4096\)), run-length encoding of the sorted grid uses 143.86 bytes per proposed token instead of more than 1.22 MB, and packing, a host-local worker round trip and unpacking take 0.014 ms per proposed token.<sup>5</sup></p>
+<span class="sn" data-n="5">Stratified grids come from particle filtering. Here they turn one ticket that was already drawn into an exact sparse packet, without changing Q.</span>
+</section>
+
+<section id="results">
+<h2>Results</h2>
+<p>Five conditions run full-parameter Qwen2.5-7B-Instruct GRPO on one H800 PCIe GPU: three paired seeds of 16 update opportunities, each with 4 of the same 64 MATH Level 3–5 prompts and 6 answers per prompt, so 192 groups and 1,152 answers per condition. All share one integrated trainer (vLLM V1 FA3 serving with zero-copy BF16 weights into HF SDPA updates). <i>Direct</i> samples from the live 7B policy. <i>TIS-2</i> lets a frozen proposer write whole answers and scales each token's gradient by \(\min(2,p/q)\). <i>SAKI-RL</i> lets the same proposer generate candidate blocks that 7B verifies, and trains with unit token weights exactly like Direct.</p>
+<p><b>A weak generator, a good proposer.</b> Shrinking the frozen proposer from 1.5B to 0.5B cuts its standalone pass rate by 16 points, yet the share of its proposed tokens that 7B accepts drops by only 2.9 points, and rollout time drops by 23.5%.</p>
+<div class="scroll">
+<table class="res stack">
+  <thead><tr><th>Metric</th><th>1.5B proposer</th><th>0.5B proposer</th><th>Change</th></tr></thead>
+  <tbody>
+    <tr><td data-l="Metric">Standalone pass rate (TIS-2)</td><td data-l="1.5B" class="n">26.39%</td><td data-l="0.5B" class="n">10.16%</td><td data-l="Change" class="n">−16.23 pp</td></tr>
+    <tr><td data-l="Metric">Proposal tokens kept by 7B</td><td data-l="1.5B" class="n">82.25%</td><td data-l="0.5B" class="n">79.35%</td><td data-l="Change" class="n">−2.90 pp</td></tr>
+    <tr><td data-l="Metric">Rollout time per step</td><td data-l="1.5B" class="n">2.484 s</td><td data-l="0.5B" class="n">1.900 s</td><td data-l="Change" class="n">−23.5%</td></tr>
+  </tbody>
+</table>
+</div>
+<p><b>Recovering the target's reward groups.</b> Whichever way the proposer errs, SAKI-RL pulls group counts toward Direct 7B. With the 0.5B proposer it raises mixed groups from 54 to 63 (Direct: 69); with the 1.5B proposer it lowers them from 91 to 72. Across all six seed–proposer pairs, all three counts sit closer to Direct under SAKI-RL than under TIS-2, as Proposition 1 predicts.</p>
+<div class="scroll">
+<table class="res stack">
+  <thead><tr><th>Condition (proposer → 7B)</th><th>All wrong</th><th>Mixed</th><th>All correct</th><th>Correct answers</th><th>Time, 16 update opportunities</th><th>Macro acc.</th></tr></thead>
+  <tbody>
+    <tr><td data-l="Condition">TIS-2 (0.5B)</td><td data-l="All wrong" class="n">137</td><td data-l="Mixed" class="n">54</td><td data-l="All correct" class="n">1</td><td data-l="Correct" class="n">117 (10.2%)</td><td data-l="Time" class="n">48.33 s</td><td data-l="Macro" class="n">73.80%</td></tr>
+    <tr><td data-l="Condition">SAKI-RL (0.5B, B=4)</td><td data-l="All wrong" class="n">60</td><td data-l="Mixed" class="n">63</td><td data-l="All correct" class="n">69</td><td data-l="Correct" class="n">621 (53.9%)</td><td data-l="Time" class="n">67.48 s</td><td data-l="Macro" class="n">73.40%</td></tr>
+    <tr style="font-weight:600"><td data-l="Condition">Direct (7B)</td><td data-l="All wrong" class="n">51</td><td data-l="Mixed" class="n">69</td><td data-l="All correct" class="n">72</td><td data-l="Correct" class="n">649 (56.3%)</td><td data-l="Time" class="n">98.01 s</td><td data-l="Macro" class="n">74.38%</td></tr>
+    <tr><td data-l="Condition">SAKI-RL (1.5B, B=5)</td><td data-l="All wrong" class="n">63</td><td data-l="Mixed" class="n">72</td><td data-l="All correct" class="n">57</td><td data-l="Correct" class="n">572 (49.7%)</td><td data-l="Time" class="n">83.08 s</td><td data-l="Macro" class="n">73.69%</td></tr>
+    <tr><td data-l="Condition">TIS-2 (1.5B)</td><td data-l="All wrong" class="n">90</td><td data-l="Mixed" class="n">91</td><td data-l="All correct" class="n">11</td><td data-l="Correct" class="n">304 (26.4%)</td><td data-l="Time" class="n">68.38 s</td><td data-l="Macro" class="n">74.51%</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="lab" style="margin-top:-.6em">Totals over three seeds. Time is production time for 16 fixed update opportunities, averaged over seeds; macro accuracy averages greedy GSM8K and MATH-500, mean over seeds.</p>
+<p><b>Which prompts carry signal.</b> Counting mixed groups is not enough: under the 0.5B proposer, TIS-2 has 54 mixed groups and SAKI-RL 63, yet only 12 prompt–seed pairs are mixed under both. Before any training, the 1.5B's mixed-reward prompt distribution already differs from 7B's by 43.4% TV, more than four times 7B's own sampling noise, while quantized 7B models stay near the noise floor.</p>
+<figure>
+  <div class="lab" style="margin-bottom:10px">(a) Frozen policies before RL, 64 MATH prompts, 1,536 groups per model</div>
+  <div class="pgr"><span>7B BF16 (target)</span><div class="pb"><i class="w" style="width:31.4%">31%</i><i class="m" style="width:39.1%">39%</i><i class="c" style="width:29.4%">29%</i></div><span>noise 10.3%</span></div>
+  <div class="pgr"><span>7B FP8</span><div class="pb"><i class="w" style="width:31.6%">32%</i><i class="m" style="width:37.6%">38%</i><i class="c" style="width:30.8%">31%</i></div><span>8.1%</span></div>
+  <div class="pgr"><span>7B INT4</span><div class="pb"><i class="w" style="width:32.2%">32%</i><i class="m" style="width:39.6%">40%</i><i class="c" style="width:28.2%">28%</i></div><span>14.0%</span></div>
+  <div class="pgr hi"><span>1.5B BF16</span><div class="pb"><i class="w" style="width:47.7%">48%</i><i class="m" style="width:48.4%">48%</i><i class="c" style="width:3.9%"></i></div><span>43.4%</span></div>
+  <div class="lg"><i style="background:var(--rule)"></i>all wrong<i style="background:var(--bluet)"></i>mixed<i style="background:var(--blue)"></i>all correct<br>Right column: TV of the mixed-prompt distribution against 7B BF16.</div>
+  <div class="lab" style="margin-bottom:4px">(b) 0.5B → 7B training, three seeds: the same 192 prompt–seed pairs under each method</div>
+  <div class="scroll">
+  <table class="tm">
+    <thead><tr><th></th><th colspan="3">SAKI-RL group</th><th></th></tr>
+    <tr><th>TIS-2 group</th><th>All wrong</th><th>Mixed</th><th>All correct</th><th>Sum</th></tr></thead>
+    <tbody>
+      <tr><th>All wrong</th><td class="c">59</td><td class="c h">50</td><td class="c h">28</td><td class="s">137</td></tr>
+      <tr><th>Mixed</th><td class="c">1</td><td class="c">12</td><td class="c h">41</td><td class="s">54</td></tr>
+      <tr><th>All correct</th><td class="c">0</td><td class="c">1</td><td class="c">0</td><td class="s">1</td></tr>
+      <tr><th>Sum</th><td class="s">60</td><td class="s">63</td><td class="s">69</td><td><b>192</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figcaption>Figure 5. Rollout mismatch and reward-group recovery. (a) Outcome shares over 36,864 answers sampled before training. (b) Of 137 pairs where all six TIS-2 answers failed, SAKI-RL turns 50 into mixed groups and 28 into all-correct ones, and it moves 41 of TIS-2's 54 mixed groups to all-correct.</figcaption>
+</figure>
+<p><b>Training time.</b> Over 16 fixed update opportunities, SAKI-RL needs 31.2% less production time than Direct 7B with the 0.5B proposer and 15.2% less with the 1.5B. With 0.5B, rollout time falls by 48.1%, and rollout accounts for 92.1% of the time saved. TIS-2 is faster still in raw wall time because it skips 7B verification and skips target scoring on uniform-reward groups.</p>
+<p><b>Held-out accuracy.</b> Across three seeds, macro accuracy averages 73.40% and 73.69% with the 0.5B and 1.5B proposers against 74.38% for Direct; every condition sits above the frozen 7B checkpoint (72.61%). A separate preregistered 1.5B study against direct BF16 generation (two seeds, 32 steps) passed noninferiority (pooled lower bound −0.87 &gt; −2.00 pp) while cutting time per token by 12.9%.</p>
+</section>
+
+<section id="cost">
+<h2>Price it before you run it</h2>
+<p>Under exact verification the target fixes the mixed rate \(a_P\) and the tokens per group \(\ell_P\), so the proposer changes only the cost per committed token:</p>
+<div class="dm">\[ Y_{\text{SAKI}}(Q)=\frac{a_P}{\ell_P\,c_{\text{SAKI}}(Q)}, \]
+\[ Q^\star\in\arg\min_Q\,c_{\text{SAKI}}(Q). \]</div>
+<p>Choosing a rollout engine reduces to minimizing verified cost: proposal speed, rejected proposals, bandwidth and verification. Exactness has a price, and it follows a simple law:</p>
+<div class="dm">\[ \hat c_B=\frac{B\,g_Q+v_B}{L_B(\delta)}+c_{\text{corr}}. \]</div>
+<p>Across 12 held-out 7B configurations on H800 (four proposers, \(B\in\{2,4,8\}\)), it predicts time per committed token with \(r=0.974\) and 7.9% mean relative error, and picks the exact fastest width for all four proposers.</p>
+<figure>
+  <div class="inp">
+    <label>Propose ms/token<input id="gq1" type="number" min="0" step="1" value="30"></label>
+    <label>Verify ms/wave<input id="va" type="number" min="0" step="1" value="50"></label>
+    <label>Verify ms/token<input id="vb" type="number" min="0" step="1" value="17"></label>
+    <label>Rejection δ %<input id="dd" type="number" min="0" max="90" step="0.5" value="3"></label>
+    <label>Direct ms/token<input id="dir" type="number" min="1" step="1" value="76.2"></label>
+  </div>
+  <p id="vd" style="font:600 15px var(--sans);margin:16px 0 10px"></p>
+  <div id="bars"></div>
+  <figcaption>Figure 6. Illustrative defaults; enter your own measurements.</figcaption>
+</figure>
+<p>Integrated into a single-GPU continuous-batched vLLM V1 engine (paged KV pools, CUDA graphs, an FA3 verifier and exact KV rollback), SAKI-RL with a 0.5B proposer and a 7B target serves GSM8K prompts with lower time per committed token than BF16 generation across all six concurrencies:</p>
+<figure>
+  <div id="conc"></div>
+  <div class="lg"><i style="background:var(--blue)"></i>SAKI-RL 0.5B → 7B<i style="background:color-mix(in srgb,var(--ink) 45%,var(--bg))"></i>BF16 generation<i style="background:var(--rule)"></i>BF16 + scoring</div>
+  <figcaption>Figure 7. Time per committed token on H800 PCIe (ms, 128 prompts, cap 256, median of 3 runs). SAKI-RL returns verifier log-probabilities with its tokens, so the like-for-like baseline is BF16 generation plus standalone scoring: 50.4%–57.7% lower across the six concurrencies, and 22.1%–42.3% lower than unscored generation.</figcaption>
+</figure>
+<p>The cheapest proposer is also the most mismatched, demonstrating the value of selecting proposers by verified rollout cost. At \(C=32\), \(B=4\):</p>
+<div class="scroll">
+<table class="res stack">
+  <thead><tr><th>Proposer for 7B</th><th>Proposer TV</th><th>ms per committed token</th></tr></thead>
+  <tbody>
+    <tr><td data-l="Proposer">7B FP8</td><td data-l="TV" class="n">2.79%</td><td data-l="ms/token" class="n">0.4380</td></tr>
+    <tr><td data-l="Proposer">7B INT8</td><td data-l="TV" class="n">4.96%</td><td data-l="ms/token" class="n">0.4374</td></tr>
+    <tr><td data-l="Proposer">1.5B BF16</td><td data-l="TV" class="n">18.26%</td><td data-l="ms/token" class="n">0.3464</td></tr>
+    <tr style="font-weight:600"><td data-l="Proposer">0.5B BF16</td><td data-l="TV" class="n">24.34%</td><td data-l="ms/token" class="n">0.2767</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="lab" style="margin-top:-.6em">BF16 generation: 0.4681 ms; BF16 plus scoring: 0.5699 ms (48 prompts, cap 128).</p>
+<p>Replacing 7B FP8 with 0.5B BF16 cuts verified cost by 36.8% despite an almost ninefold rise in proposer TV. With a 14B target and the same 0.5B proposer, time per committed token falls 58.6% versus BF16 plus scoring. A separate A800 integration reproduces the 0.5B → 7B gains (−52.3% at \(C=32\), −57.2% at \(C=64\)). Switching the decision kernel to a deterministic FP32-exponentiated integer law cut decision time by 4.1× and lowered end-to-end time per committed token by 12.7%, and across all 174 timed H800 runs the tokens and log-probabilities matched independent replays with zero failures.</p>
+</section>
+
+<section id="limits">
+<h2>Scope and outlook</h2>
+<p>The experiments establish verified rollouts in three-seed 7B GRPO training and in single-GPU serving. Extending SAKI-RL to longer training horizons, larger models and distributed deployments opens further opportunities for optimizing rollout computation, and improving numerical agreement between verifier and trainer remains important for distributional fidelity.</p>
+<p>Under exact verification the training policy determines the distribution of generated data, so the rollout engine can be optimized purely for verified serving cost. Smaller models, lower precision and approximate execution become cost variables rather than correctness risks.</p>
+</section>
+<footer>SAKI-RL · December 2026 · <a href="https://arxiv.org/abs/2612.28051">arXiv:2612.28051</a> · <a href="https://github.com/soyo0115/SAKI-RL">GitHub</a></footer>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pct=x=>(100*x).toFixed(x<0.1?1:0)+'%';
+const num=x=>!isFinite(x)?'∞':x>=1e4?x.toExponential(1):x>=100?Math.round(x).toLocaleString('en-US'):x.toFixed(x>=10?1:2);
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* hero: three-seed 0.5B -> 7B study; group counts, correct answers and times measured; order illustrative */
+function deal(spec,seed){
+  const r=rng(seed),g=[];
+  spec.forEach(([k,n])=>{for(let i=0;i<n;i++)g.push(k)});
+  for(let i=g.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[g[i],g[j]]=[g[j],g[i]]}
+  return g;
+}
+const runs={
+  l:{g:deal([['w',137],['m',54],['c',1]],7),sec:48.33,el:'hl',t:'tl',y:'yl',v:'vl',fin:'117 / 1,152 answers correct · 48.3 s'},
+  r:{g:deal([['w',60],['m',63],['c',69]],11),sec:67.48,el:'hr',t:'tr',y:'yr',v:'vr',fin:'621 / 1,152 correct · 67.5 s, 31.2% less time than Direct'},
+  d:{g:deal([['w',51],['m',69],['c',72]],13),sec:98.01,el:'hd',t:'td',y:'yd',v:'vd2',fin:'649 / 1,152 correct · 98.0 s'}
+};
+for(const s of Object.values(runs)){
+  $(s.el).innerHTML=s.g.map(k=>'<i class="'+k+'"></i>').join('');
+  s.cells=[...$(s.el).children];
+}
+function show(s,frac){
+  const n=Math.round(192*frac);let w=0,m=0,c=0;
+  s.cells.forEach((x,i)=>{const on=i<n;x.classList.toggle('s',on);if(on){const k=s.g[i];if(k==='w')w++;else if(k==='m')m++;else c++}});
+  $(s.t).style.width=(100*frac)+'%';
+  $(s.y).innerHTML='wrong <b>'+w+'</b> · mixed <b>'+m+'</b> · right <b>'+c+'</b> · '+(s.sec*frac).toFixed(1)+' s';
+  return n===192;
+}
+const T=8,hold=3.5,full=98.01;let t0=null;
+function frame(ts){
+  if(t0===null)t0=ts;let t=(ts-t0)/1000;
+  if(t>T+hold){t0=ts;t=0}
+  const el=Math.min(t/T,1)*full;
+  for(const s of Object.values(runs)){const done=show(s,Math.min(1,el/s.sec));$(s.v).textContent=done?s.fin:''}
+  requestAnimationFrame(frame);
+}
+if(reduce){for(const s of Object.values(runs)){show(s,1);$(s.v).textContent=s.fin}}
+else requestAnimationFrame(frame);
+
+/* stacked table labels */
+document.querySelectorAll('table.stack').forEach(t=>{const h=[...t.rows[0].cells].map(c=>c.textContent);[...t.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.dataset.l)c.dataset.l=h[i]||''}))});
+
+/* H800 concurrency bars */
+{
+  const rows=[[16,0.3750,0.6498,0.7562,'50.4'],[32,0.2275,0.3895,0.5036,'54.8'],[48,0.1872,0.2964,0.4089,'54.2'],[64,0.1725,0.2564,0.3785,'54.4'],[96,0.1475,0.2225,0.3482,'57.7'],[128,0.1346,0.1727,0.2971,'54.7']];
+  const mx=0.7562,bar=(v,c)=>'<div class="cr"><div style="width:'+(100*v/mx)+'%;background:'+c+'"></div><span>'+v.toFixed(3)+'</span></div>';
+  $('conc').innerHTML=rows.map(r=>'<div class="cg"><span>C = '+r[0]+'</span><div>'+bar(r[1],'var(--blue)')+bar(r[2],'color-mix(in srgb,var(--ink) 45%,var(--bg))')+bar(r[3],'var(--rule)')+'</div><span>−'+r[4]+'%</span></div>').join('');
+}
+
+/* table of contents */
+{
+  const links=[...document.querySelectorAll('#toc a')];
+  const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>{const on=a.getAttribute('href')==='#'+e.target.id;a.classList.toggle('on',on);if(on){const n=a.parentElement;if(n.scrollWidth>n.clientWidth)n.scrollTo({left:a.offsetLeft-n.offsetLeft-20,behavior:'smooth'})}})}})},{rootMargin:'-30% 0px -60% 0px'});
+  document.querySelectorAll('main section').forEach(s=>io.observe(s));
+}
+
+/* group simulator */
+const act=(r,G)=>1-r**G-(1-r)**G;
+function tiles(r,G){let h='',m=0;for(let k=0;k<8;k++){let d='',c=0;for(let i=0;i<G;i++){const ok=Math.random()<r;c+=ok;d+=ok?'<i class="k"></i>':'<i></i>'}const mx=c>0&&c<G;m+=mx;h+='<div class="grp'+(mx?' mx':'')+'">'+d+'</div>'}return[h,m]}
+function sim(){
+  const rP=$('rp').value/100,rQ=$('rq').value/100,G=+$('gs').value;
+  $('rpo').textContent=pct(rP);$('rqo').textContent=pct(rQ);$('gso').textContent=G;
+  const [hq,mq]=tiles(rQ,G),[hp,mp]=tiles(rP,G);
+  $('gq').innerHTML=hq;$('gp').innerHTML=hp;
+  $('cq').textContent=mq+' of 8 groups mixed';$('cp').textContent=mp+' of 8 groups mixed';
+  const aQ=act(rQ,G),aP=act(rP,G);
+  $('ra').textContent=pct(aQ)+' vs '+pct(aP);
+  $('rb').textContent=aQ<1e-9?'∞':num(1/aQ);
+  $('rc').textContent=aQ<1e-9?'∞':'×'+num(1/aQ-1);
+  const fl=a=>(1-a)/(1+31*a);
+  $('rm').textContent=pct(fl(aQ))+' vs '+pct(fl(aP));
+}
+['rp','rq','gs'].forEach(id=>$(id).addEventListener('input',sim));
+$('rs').addEventListener('click',sim);
+sim();
+
+/* verification wave */
+let B=8,st={w:0,c:0},busy=false,tid=null;
+const Ls=(b,d)=>d<=0?b:(1-(1-d)**b)/d;
+function empty(){const w=$('wv');w.style.setProperty('--b',B);w.innerHTML=Array.from({length:B},(_,i)=>'<div class="tok">x'+(i+1)+'</div>').join('')}
+function stats(){const d=$('dl').value/100;$('dlo').textContent=pct(d);$('s1').textContent=st.w;$('s2').textContent=st.c;$('s3').textContent=st.w?(st.c/st.w).toFixed(2):'–';$('s4').textContent=Ls(B,d).toFixed(2)}
+function outcome(){const d=$('dl').value/100;for(let i=0;i<B;i++)if(Math.random()<d)return i;return -1}
+function wave(anim){
+  const rj=outcome(),cells=[...$('wv').children];
+  st.w++;st.c+=rj<0?B:rj+1;
+  const paint=i=>{const c=cells[i];c.className='tok';if(rj<0||i<rj)c.classList.add('ac');else if(i===rj){c.classList.add('rj');c.textContent='x*'}else c.classList.add('ds')};
+  cells.forEach((c,i)=>{c.className='tok';c.textContent='x'+(i+1)});
+  if(!anim||reduce){cells.forEach((_,i)=>paint(i));stats();return}
+  busy=true;let i=0;const step=()=>{paint(i);i++;if(i<B)tid=setTimeout(step,90);else{tid=null;busy=false;stats()}};step();
+}
+$('bw').innerHTML=[4,8,16].map(b=>'<button data-b="'+b+'" class="'+(b===B?'on':'')+'">'+b+'</button>').join('');
+$('bw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;B=+b.dataset.b;[...$('bw').children].forEach(x=>x.classList.toggle('on',x===b));st={w:0,c:0};empty();stats()});
+$('w1').addEventListener('click',()=>{if(!busy)wave(true)});
+$('w50').addEventListener('click',()=>{if(busy)return;for(let k=0;k<50;k++)wave(false)});
+$('w0').addEventListener('click',()=>{if(busy)return;st={w:0,c:0};empty();stats()});
+$('dl').addEventListener('input',()=>{if(tid!==null){clearTimeout(tid);tid=null;busy=false}st={w:0,c:0};empty();stats()});
+empty();stats();
+
+/* tickets */
+const N=32,toks=[['A',9],['B',7],['C',11],['D',3],['E',2]];
+const start=[];toks.reduce((s,t)=>{start.push(s);return s+t[1]},0);
+const tokOf=u=>{for(let i=toks.length-1;i>=0;i--)if(u>=start[i])return i;return 0};
+let K=4,U=19;
+$('bd').innerHTML=toks.map(t=>'<div style="width:'+(100*t[1]/N)+'%">'+t[0]+'</div>').join('');
+$('tx').innerHTML=Array.from({length:N},(_,u)=>'<button class="'+(tokOf(u)%2?'b':'a')+'" data-u="'+u+'" aria-label="Ticket '+u+', token '+toks[tokOf(u)][0]+'">'+u+'</button>').join('');
+$('kb').innerHTML=[2,4,8,16].map(k=>'<button data-k="'+k+'" class="'+(k===K?'on':'')+'">'+k+'</button>').join('');
+function pkt(){
+  const D=N/K,S=U%D,J=Math.floor(U/D),cnt=toks.map(()=>0),grid=new Set();
+  for(let j=0;j<K;j++){const g=j*D+S;grid.add(g);cnt[tokOf(g)]++}
+  [...$('tx').children].forEach((b,u)=>{b.classList.toggle('g',grid.has(u));b.classList.toggle('u',u===U)});
+  $('eq').textContent='U = '+U+' = '+J+'·'+D+' + '+S+'   →   token '+toks[tokOf(U)][0];
+  $('eqn').textContent='Grid points with remainder '+S+': '+[...grid].join(', ')+'. Packet sent:';
+  $('pk').innerHTML=toks.map((t,i)=>cnt[i]?'<span>'+t[0]+' '+cnt[i]+'/'+K+'</span>':'').join('');
+  const wc=toks.reduce((s,t)=>{const x=K*t[1]/N,f=x-Math.floor(x);return s+f*(1-f)},0)/K;
+  $('pr').textContent=cnt.filter(c=>c).length+' of 5 entries sent · worst-case extra rejection '+(100*wc).toFixed(2)+'% · drawn token unchanged';
+}
+$('tx').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U=+b.dataset.u;pkt()});
+$('kb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;K=+b.dataset.k;[...$('kb').children].forEach(x=>x.classList.toggle('on',x===b));pkt()});
+$('dr').addEventListener('click',()=>{U=Math.floor(Math.random()*N);pkt()});
+pkt();
+
+/* cost */
+function cost(){
+  const g=+$('gq1').value||0,a=+$('va').value||0,b=+$('vb').value||0,d=Math.min(.9,Math.max(0,(+$('dd').value||0)/100)),dir=+$('dir').value||1;
+  const Bs=[2,4,8,16,32],c=Bs.map(B=>(B*g+a+b*B)/Ls(B,d));
+  const bi=c.indexOf(Math.min(...c)),mx=Math.max(dir,...c);
+  $('bars').innerHTML=Bs.map((B,i)=>'<div class="cb'+(i===bi?' best':'')+'"><span>B='+B+'</span><div class="t" style="width:'+(100*c[i]/mx)+'%"></div><span>'+c[i].toFixed(1)+' ms</span></div>').join('')+'<div class="cb dir"><span>direct</span><div class="t" style="width:'+(100*dir/mx)+'%"></div><span>'+dir.toFixed(1)+' ms</span></div>';
+  const gain=1-c[bi]/dir;
+  $('vd').textContent='Best width B = '+Bs[bi]+': '+c[bi].toFixed(1)+' ms per token, '+Math.abs(100*gain).toFixed(1)+'% '+(gain>=0?'less':'more')+' time per token than direct generation.';
+}
+['gq1','va','vb','dd','dir'].forEach(id=>$(id).addEventListener('input',cost));
+cost();
+
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+try{renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}
+</script>
+</body>
+</html>
